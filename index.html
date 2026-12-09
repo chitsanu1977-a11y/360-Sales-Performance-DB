@@ -282,16 +282,21 @@ function confirmMgr(){
 
 async function renderPickStaff(){
   app.innerHTML = `<div class="card"><h2>เลือกพนักงานที่จะประเมิน</h2><p class="small">กำลังโหลด...</p></div>`;
-  const res = await gasGet({action:'getStaffByBranch', branch: state.branch});
-  state.staffList = Array.isArray(res)? res: [];
+  const res = await gasGet({action:'getStaffByBranch', branch: state.branch, quarter: state.quarter});
+  state.staffList = Array.isArray(res.staff) ? res.staff : [];
+  const doneCount = res.done || 0;
   const opts = state.staffList.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  const body = state.staffList.length ? `
+      <label>พนักงานที่ยังไม่ได้ประเมิน (${state.staffList.length} คน)</label>
+      <select id="staffSel"><option value="">-- เลือกชื่อ --</option>${opts}</select>
+      <button class="btn-primary" onclick="pickStaff()">เริ่มประเมิน</button>`
+    : `<div class="center" style="padding:20px 0"><div style="font-size:42px">🎉</div>
+        <p style="font-size:19px;font-weight:700;color:var(--A)">ประเมินครบทุกคนในสาขานี้แล้ว</p></div>`;
   app.innerHTML = `
     <div class="card">
       <h2>เลือกพนักงาน (สาขา: ${state.branch})</h2>
-      <p class="small">ผู้ประเมิน: ${state.manager} | รอบ: ${quarterLabel(state.quarter)}</p>
-      <label>พนักงาน</label>
-      <select id="staffSel"><option value="">-- เลือกชื่อ --</option>${opts}</select>
-      <button class="btn-primary" onclick="pickStaff()">เริ่มประเมิน</button>
+      <p class="small">ผู้ประเมิน: ${state.manager} | รอบ: ${quarterLabel(state.quarter)} | ประเมินแล้ว ${doneCount} คน</p>
+      ${body}
       <button class="btn-outline" style="width:100%;margin-top:8px" onclick="goto('mgrLogin')">ย้อนกลับ</button>
     </div>`;
 }
