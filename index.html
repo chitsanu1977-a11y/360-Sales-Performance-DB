@@ -173,9 +173,6 @@ const YEAR_END = 'YE-2026';
 function quarterOptions(){
   return [
     {v:'YE-2026', t:'ประเมินสิ้นปี 2026 (รอบปลายปี)'},
-    {v:'Q4-2026', t:'Q4-2026'},
-    {v:'Q3-2026', t:'Q3-2026'},
-    {v:'Q2-2026', t:'Q2-2026'},
   ];
 }
 function quarterLabel(v){
@@ -214,7 +211,7 @@ let state = {
   branch: null,
   staffList: [],
   staff: null,
-  quarter: currentQuarter(),
+  quarter: YEAR_END,
   scores: {},
   ye: {},
   notes: '',
@@ -291,7 +288,7 @@ async function renderPickStaff(){
   app.innerHTML = `
     <div class="card">
       <h2>เลือกพนักงาน (สาขา: ${state.branch})</h2>
-      <p class="small">ผู้ประเมิน: ${state.manager} | ไตรมาส: ${state.quarter}</p>
+      <p class="small">ผู้ประเมิน: ${state.manager} | รอบ: ${quarterLabel(state.quarter)}</p>
       <label>พนักงาน</label>
       <select id="staffSel"><option value="">-- เลือกชื่อ --</option>${opts}</select>
       <button class="btn-primary" onclick="pickStaff()">เริ่มประเมิน</button>
