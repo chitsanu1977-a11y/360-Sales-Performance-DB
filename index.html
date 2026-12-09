@@ -64,7 +64,7 @@
 </head>
 <body>
 <script>
-// ---------- บังคับเปิดเบราว์เซอร์จริง (กันเปิดค้างใน LINE/FB/IG in-app browser) ----------
+// ---------- กันเปิดค้างใน LINE/FB/IG in-app browser: ลอง auto ก่อน + มีปุ่มกดสำรองเสมอ ----------
 (function(){
   function ua(){ return navigator.userAgent || navigator.vendor || window.opera || ''; }
   function isInApp(){
@@ -76,37 +76,45 @@
 
   if(!isInApp()) return;
 
-  if(isAndroid()){
-    // แปลง URL ปัจจุบันเป็น intent:// เพื่อบังคับเปิดผ่าน Chrome โดยอัตโนมัติ
-    const stripped = window.location.href.replace(/^https?:\/\//,'');
-    const intentUrl = 'intent://' + stripped + '#Intent;scheme=https;package=com.android.chrome;end';
-    window.location.href = intentUrl;
-    return;
+  const currentUrl = window.location.href;
+  const androidIntent = 'intent://' + currentUrl.replace(/^https?:\/\//,'') +
+    '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(currentUrl) + ';end';
+  const iosChromeScheme = 'googlechromes://' + currentUrl.replace(/^https:\/\//,'');
+
+  function openExternal(){
+    if(isAndroid()){
+      window.location.href = androidIntent;
+    } else if(isIOS()){
+      window.location.href = iosChromeScheme;
+      // ถ้าเครื่องไม่มี Chrome ให้ลอง Safari ผ่านลิงก์ปกติในแท็บใหม่เป็นทางสำรอง
+      setTimeout(function(){ window.open(currentUrl, '_blank'); }, 400);
+    }
   }
 
-  if(isIOS()){
-    // iOS ของ Apple ไม่อนุญาตให้เว็บสั่งเปิดเบราว์เซอร์อื่นอัตโนมัติได้ 100%
-    // จึงลองเปิด Chrome ผ่าน scheme ก่อน ถ้าไม่มี Chrome จะไม่มีอะไรเกิดขึ้น แล้วโชว์คำแนะนำสำรอง
-    const httpsStripped = window.location.href.replace(/^https:\/\//,'');
-    window.location.href = 'googlechromes://' + httpsStripped;
-
-    const show = function(){
-      const overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed;inset:0;background:#0b2545;color:#fff;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;font-family:sans-serif;';
-      overlay.innerHTML = `
-        <div style="font-size:44px;margin-bottom:16px;">↗️</div>
-        <div style="font-size:19px;font-weight:700;margin-bottom:10px;">เปิดในเบราว์เซอร์เพื่อใช้งานได้เต็มรูปแบบ</div>
-        <div style="font-size:15px;opacity:.85;margin-bottom:24px;line-height:1.6;">แตะปุ่ม <b>•••</b> มุมขวาบน แล้วเลือก<br><b>"เปิดใน Safari"</b> หรือ "Open in Browser"</div>
-        <button id="copyLinkBtn" style="background:#1662c4;color:#fff;border:none;padding:14px 26px;border-radius:8px;font-size:16px;font-weight:700;">คัดลอกลิงก์</button>
-        <button id="continueAnyway" style="margin-top:16px;background:transparent;color:#9db8dd;border:none;font-size:13px;text-decoration:underline;">ใช้งานในนี้ต่อไป</button>`;
-      document.body.appendChild(overlay);
-      document.getElementById('copyLinkBtn').onclick = function(){
-        navigator.clipboard.writeText(window.location.href).then(()=>{ this.textContent = 'คัดลอกแล้ว ✓'; });
-      };
-      document.getElementById('continueAnyway').onclick = function(){ overlay.remove(); };
+  function showOverlay(){
+    const overlay = document.createElement('div');
+    overlay.id = 'externalBrowserOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:#0b2545;color:#fff;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;font-family:sans-serif;';
+    overlay.innerHTML = `
+      <div style="font-size:44px;margin-bottom:16px;">↗️</div>
+      <div style="font-size:19px;font-weight:700;margin-bottom:10px;">กรุณาเปิดในเบราว์เซอร์เพื่อใช้งานได้เต็มรูปแบบ</div>
+      <div style="font-size:14px;opacity:.8;margin-bottom:24px;line-height:1.6;">ระบบภายในแอป LINE/Facebook มักบล็อกการสลับเบราว์เซอร์อัตโนมัติ<br>กดปุ่มด้านล่างเพื่อเปิดเอง (ใช้เวลา 1 วินาที)</div>
+      <button id="openExtBtn" style="background:#1662c4;color:#fff;border:none;padding:16px 28px;border-radius:10px;font-size:18px;font-weight:800;width:100%;max-width:320px;">🌐 เปิดใน Chrome / Safari</button>
+      <button id="copyLinkBtn" style="margin-top:12px;background:transparent;border:1px solid #4d6ea3;color:#cfe0ff;padding:12px 20px;border-radius:10px;font-size:15px;width:100%;max-width:320px;">คัดลอกลิงก์</button>
+      <button id="continueAnyway" style="margin-top:16px;background:transparent;color:#9db8dd;border:none;font-size:13px;text-decoration:underline;">ใช้งานในนี้ต่อไป (บางฟังก์ชันอาจใช้ไม่ได้)</button>`;
+    document.body.appendChild(overlay);
+    document.getElementById('openExtBtn').onclick = openExternal;
+    document.getElementById('copyLinkBtn').onclick = function(){
+      navigator.clipboard.writeText(currentUrl).then(()=>{ this.textContent = 'คัดลอกแล้ว ✓ ไปวางในเบราว์เซอร์ได้เลย'; });
     };
-    if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', show); } else { show(); }
+    document.getElementById('continueAnyway').onclick = function(){ overlay.remove(); };
   }
+
+  // ลอง auto-redirect ก่อนแบบเงียบๆ (ได้ผลกับบางแอป/บางเวอร์ชัน)
+  openExternal();
+  // ไม่ว่าจะสำเร็จหรือไม่ ให้โชว์ปุ่มสำรองไว้เสมอ เผื่อ auto ไม่ทำงาน
+  const showFn = function(){ showOverlay(); };
+  if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', showFn); } else { showFn(); }
 })();
 </script>
 
@@ -161,8 +169,30 @@ function gradeOf(score20){
 function currentQuarter(){
   const d=new Date(); const q=Math.floor(d.getMonth()/3)+1; return 'Q'+q+'-'+d.getFullYear();
 }
+const YEAR_END = 'YE-2026';
 function quarterOptions(){
-  return ['Q4-2026','Q3-2026','Q2-2026'];
+  return [
+    {v:'YE-2026', t:'ประเมินสิ้นปี 2026 (รอบปลายปี)'},
+    {v:'Q4-2026', t:'Q4-2026'},
+    {v:'Q3-2026', t:'Q3-2026'},
+    {v:'Q2-2026', t:'Q2-2026'},
+  ];
+}
+function quarterLabel(v){
+  const o = quarterOptions().find(x=>x.v===v); return o ? o.t : v;
+}
+function isYearEnd(){ return state.quarter === YEAR_END; }
+
+// ช่องเพิ่มเติมเฉพาะรอบสิ้นปี (ไม่นับเป็นคะแนน)
+const YE_FIELDS = [
+  {key:'ye_strength', type:'text', label:'จุดเด่นที่สุดในปีนี้ (1-2 เรื่อง พร้อมตัวอย่างจริง)', ph:'เช่น ปิดการขายได้สม่ำเสมอ, ดูแลลูกค้าหลังส่งมอบดีมาก พร้อมตัวอย่าง...'},
+  {key:'ye_improve', type:'text', label:'เรื่องที่ต้องพัฒนาที่สุดในปี 2027 (เลือกเรื่องเดียว)', ph:'เรื่องที่ถ้าพัฒนาได้ จะส่งผลต่อยอดขาย/คุณภาพงานมากที่สุด...'},
+  {key:'ye_trend', type:'choice', label:'เมื่อเทียบกับต้นปี 2026 พนักงานคนนี้...', options:['พัฒนาขึ้นชัดเจน','คงที่','ถดถอยลง','ไม่มีข้อมูลเทียบ (เพิ่งถูกประเมินครั้งแรก/เข้าใหม่)']},
+  {key:'ye_training', type:'text', label:'หลักสูตร/ทักษะที่ควรได้รับการอบรมในปี 2027', ph:'เช่น เทคนิคการปิดการขาย, การใช้ DMS, การนำเสนอ Test Drive...'},
+  {key:'ye_ready', type:'choice', label:'ความพร้อมในการเติบโต', options:['พร้อมเป็นหัวหน้าทีม/พี่เลี้ยง','พร้อมรับงานที่ท้าทายขึ้น','ควรสะสมประสบการณ์เพิ่ม','ต้องติดตามใกล้ชิด']},
+];
+function yeComplete(){
+  return !isYearEnd() || YE_FIELDS.every(f => (state.ye[f.key]||'').trim().length > 0);
 }
 
 async function gasGet(params){
@@ -186,6 +216,7 @@ let state = {
   staff: null,
   quarter: currentQuarter(),
   scores: {},
+  ye: {},
   notes: '',
   overwrite: false,
 };
@@ -228,7 +259,7 @@ async function renderMgrLogin(){
       <label>สาขา</label>
       <select id="branchSel"><option value="">-- เลือกผู้จัดการก่อน --</option></select>
       <label>ไตรมาสที่ประเมิน</label>
-      <select id="qSel">${quarterOptions().map(q=>`<option value="${q}" ${q===state.quarter?'selected':''}>${q}</option>`).join('')}</select>
+      <select id="qSel">${quarterOptions().map(q=>`<option value="${q.v}" ${q.v===state.quarter?'selected':''}>${q.t}</option>`).join('')}</select>
       <button class="btn-primary" id="goStaffBtn" disabled onclick="confirmMgr()">ถัดไป</button>
       <button class="btn-outline" style="width:100%;margin-top:8px" onclick="goto('home')">ย้อนกลับ</button>
     </div>`;
@@ -273,17 +304,19 @@ async function pickStaff(){
   if(!id){ toast('กรุณาเลือกพนักงาน'); return; }
   state.staff = state.staffList.find(s=>s.id===id);
   state.scores = {};
+  state.ye = {};
   state.notes = '';
   state.overwrite = false;
 
   const check = await gasGet({action:'checkExisting', staff_id:id, quarter: state.quarter});
   if(check.exists){
     const d = check.data;
-    const proceed = confirm(`${state.staff.name} ถูกประเมินในไตรมาส ${state.quarter} แล้ว โดย ${d.evaluator}\nคะแนน: ${d.score_20}/20 (${d.grade})\n\nกด OK เพื่อแก้ไขข้อมูลเดิม หรือ Cancel เพื่อกลับไปเลือกคนอื่น`);
+    const proceed = confirm(`${state.staff.name} ถูกประเมินในรอบ ${quarterLabel(state.quarter)} แล้ว โดย ${d.evaluator}\nคะแนน: ${d.score_20}/20 (${d.grade})\n\nกด OK เพื่อแก้ไขข้อมูลเดิม หรือ Cancel เพื่อกลับไปเลือกคนอื่น`);
     if(!proceed){ return; }
     state.overwrite = true;
     CRITERIA.forEach(c=> state.scores[c.key] = Number(d[c.key])||0 );
     state.notes = d.notes || '';
+    YE_FIELDS.forEach(f => state.ye[f.key] = d[f.key] || '');
   }
   goto('form');
 }
@@ -313,17 +346,32 @@ function renderForm(){
   const score20 = Math.round((raw/MAX_RAW)*20*100)/100;
   const answered = CRITERIA.filter(c=>state.scores[c.key]).length;
 
+  const yeHtml = isYearEnd() ? `
+    <div class="catbar" style="background:#fff3e0;color:#b45309"><span>ส่วนเพิ่มเติมรอบสิ้นปี (ไม่นับเป็นคะแนน)</span></div>
+    ${YE_FIELDS.map(f=>{
+      if(f.type==='choice'){
+        const opts = f.options.map(o=>`
+          <button class="scale-opt ${state.ye[f.key]===o?'sel':''}" onclick="setYe('${f.key}','${o}',true)">
+            <span class="num">${state.ye[f.key]===o?'✓':''}</span><span class="txt">${o}</span>
+          </button>`).join('');
+        return `<div class="crit"><div class="title">${f.label}</div><div class="scale-list">${opts}</div></div>`;
+      }
+      return `<div class="crit"><div class="title">${f.label}</div>
+        <textarea rows="3" placeholder="${f.ph}" oninput="setYe('${f.key}',this.value,false)">${state.ye[f.key]||''}</textarea></div>`;
+    }).join('')}` : '';
+
   app.innerHTML = `
     <div class="card">
       <h2>${state.staff.name}</h2>
-      <p class="small">ผู้ประเมิน: ${state.manager} | สาขา: ${state.branch} | ไตรมาส: ${state.quarter} ${state.overwrite? '<span class="badge grade-C">แก้ไขข้อมูลเดิม</span>':''}</p>
+      <p class="small">ผู้ประเมิน: ${state.manager} | สาขา: ${state.branch} | รอบ: ${quarterLabel(state.quarter)} ${state.overwrite? '<span class="badge grade-C">แก้ไขข้อมูลเดิม</span>':''}</p>
       ${rows}
+      ${yeHtml}
       <label>หมายเหตุเพิ่มเติม (ถ้ามี)</label>
       <textarea id="notesInput" rows="3">${state.notes}</textarea>
     </div>
     <div class="totalbar">
-      <div><span class="small">ตอบแล้ว ${answered}/${CRITERIA.length} ข้อ</span><br><span class="num">${score20}/20</span></div>
-      <button class="btn-primary" style="width:auto;padding:12px 22px" ${answered<CRITERIA.length?'disabled':''} onclick="submitForm()">ส่งผลประเมิน</button>
+      <div><span class="small" id="progressTxt">ตอบแล้ว ${answered}/${CRITERIA.length} ข้อ</span><br><span class="num">${score20}/20</span></div>
+      <button id="submitBtn" class="btn-primary" style="width:auto;padding:12px 22px" ${(answered<CRITERIA.length||!yeComplete())?'disabled':''} onclick="submitForm()">ส่งผลประเมิน</button>
     </div>`;
   document.getElementById('notesInput').oninput = (e)=> state.notes = e.target.value;
 }
@@ -331,6 +379,13 @@ function renderForm(){
 function setScore(key, val){
   state.scores[key] = val;
   render();
+}
+// val: ค่าที่กรอก/เลือก, rerender: true สำหรับปุ่มเลือก (ข้อความพิมพ์ไม่ render ซ้ำเพื่อไม่ให้เคอร์เซอร์หลุด)
+function setYe(key, val, rerender){
+  state.ye[key] = val;
+  if(rerender){ render(); return; }
+  const btn = document.getElementById('submitBtn');
+  if(btn) btn.disabled = !(CRITERIA.every(c=>state.scores[c.key]) && yeComplete());
 }
 
 async function submitForm(){
@@ -343,6 +398,7 @@ async function submitForm(){
     overwrite: state.overwrite ? 'true':'false',
   };
   CRITERIA.forEach(c=> params[c.key] = state.scores[c.key]);
+  if(isYearEnd()) YE_FIELDS.forEach(f=> params[f.key] = (state.ye[f.key]||'').trim());
 
   const res = await gasGet(params);
   if(res.warning === 'duplicate'){
@@ -367,7 +423,7 @@ function renderDone(){
     </div>`;
 }
 function resetToMgr(){
-  state.staff = null; state.scores = {}; state.notes=''; state.overwrite=false;
+  state.staff = null; state.scores = {}; state.ye = {}; state.notes=''; state.overwrite=false;
   goto('pickStaff');
 }
 
@@ -435,6 +491,16 @@ function renderDashboard(){
         <div class="stat"><div class="v" style="color:var(--E)">${critical}</div><div class="l">อยู่ในระดับวิกฤต (E)</div></div>
         <div class="stat"><div class="v">${branches.length}</div><div class="l">สาขาที่มีข้อมูล</div></div>
       </div>
+      ${(()=>{
+        if(fq==='ALL') return '<p class="small">เลือกรอบประเมินด้านบน เพื่อดูรายชื่อคนที่ยังไม่ถูกประเมิน</p>';
+        const doneIds = new Set(rows.filter(r=>r.quarter===fq).map(r=>r.staff_id));
+        const missing = (state.dashData.staff||[]).filter(s=>(fb==='ALL'||s.branch===fb) && !doneIds.has(s.id));
+        if(!missing.length) return '<div class="stat" style="margin-bottom:10px;color:var(--A)">✓ ประเมินครบทุกคนในรอบนี้แล้ว</div>';
+        return `<h3 style="color:var(--E);border-color:var(--E)">ยังไม่ถูกประเมินในรอบ ${quarterLabel(fq)} (${missing.length} คน)</h3>
+          <div style="max-height:220px;overflow:auto"><table>
+          ${missing.map(s=>`<tr><td>${s.name}</td><td>${s.branch||'<i>ไม่ระบุสาขา</i>'}</td></tr>`).join('')}
+          </table></div>`;
+      })()}
       <h3>คะแนนเฉลี่ยรายหมวด (จุดอ่อน-แข็งของทีม)</h3>
       <table>${Object.entries(catAvg).map(([k,v])=>`<tr><td>${k}</td><td class="center">${v} /4</td></tr>`).join('')}</table>
       <h3>รายชื่อ (เรียงจากคะแนนต่ำสุด)</h3>
@@ -442,6 +508,18 @@ function renderDashboard(){
         <table><thead><tr><th>ชื่อ</th><th>สาขา</th><th>ไตรมาส</th><th>คะแนน</th><th>เกรด</th><th>ผู้ประเมิน</th></tr></thead>
         <tbody>${tableRows}</tbody></table>
       </div>
+      ${(fq==='ALL'||fq===YEAR_END) && filtered.some(r=>r.ye_strength||r.ye_improve) ? `
+        <h3>ข้อมูลเชิงคุณภาพรอบสิ้นปี</h3>
+        <div style="max-height:420px;overflow:auto">
+        ${filtered.filter(r=>r.quarter===YEAR_END).map(r=>`
+          <div class="crit">
+            <div class="title">${r.staff_name} <span class="small">(${r.branch}) · ${r.score_20}/20</span></div>
+            <div class="small" style="color:#444"><b>จุดเด่น:</b> ${r.ye_strength||'-'}</div>
+            <div class="small" style="color:#444"><b>ต้องพัฒนา 2027:</b> ${r.ye_improve||'-'}</div>
+            <div class="small" style="color:#444"><b>แนวโน้ม:</b> ${r.ye_trend||'-'} · <b>ความพร้อม:</b> ${r.ye_ready||'-'}</div>
+            <div class="small" style="color:#444"><b>หลักสูตรที่ควรอบรม:</b> ${r.ye_training||'-'}</div>
+          </div>`).join('')}
+        </div>` : ''}
       <button class="btn-outline" style="width:100%;margin-top:14px" onclick="exportCsv()">Export เป็น CSV/Excel</button>
       <button class="btn-outline" style="width:100%;margin-top:8px" onclick="goto('home')">กลับหน้าแรก</button>
     </div>`;
